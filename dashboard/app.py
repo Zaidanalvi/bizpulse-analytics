@@ -123,7 +123,7 @@ def main() -> None:
             hovermode="x unified",
             margin=dict(l=10, r=10, t=55, b=10),
         )
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     st.divider()
     st.subheader("Navigasi modul")
