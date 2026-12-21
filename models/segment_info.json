@@ -1,0 +1,21 @@
+{
+  "fitur": [
+    "Recency",
+    "Frequency",
+    "Monetary",
+    "Profit",
+    "AvgDiscount"
+  ],
+  "nama_segmen": {
+    "3": "Champions",
+    "2": "Loyal Pemburu Diskon",
+    "1": "Potensial Hemat Diskon",
+    "0": "Berisiko & Merugi"
+  },
+  "rekomendasi": {
+    "Champions": "Pertahankan lewat program loyalitas dan layanan prioritas, tanpa perlu diskon besar.",
+    "Loyal Pemburu Diskon": "Batasi diskon maksimal 20% dan arahkan ke produk bermargin tinggi (cross-selling Technology/Office Supplies).",
+    "Potensial Hemat Diskon": "Dorong frekuensi belanja dengan pengingat rutin dan rekomendasi produk, bukan potongan harga.",
+    "Berisiko & Merugi": "Hentikan diskon besar; lakukan win-back campaign selektif hanya untuk pelanggan yang masih menguntungkan."
+  }
+}
