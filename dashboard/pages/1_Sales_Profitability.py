@@ -32,7 +32,8 @@ st.caption(
 data_notice()
 
 # --- 1. Muat & Filter Data (terpusat dari dashboard/utils.py) ---
-df = sidebar_filters(load_data())
+source_df = load_data()
+df = sidebar_filters(source_df)
 
 if df.empty:
     st.info("Tidak ada data yang sesuai dengan kombinasi filter di sidebar.")
@@ -48,31 +49,36 @@ profit_margin = (total_profit / total_sales * 100) if total_sales != 0 else 0.0
 avg_discount = df["Discount"].mean() * 100
 total_orders = df["Order ID"].nunique()
 
+# Gunakan hanya periode kalender lengkap agar perbandingan setara.
+# Batas filter dibaca dari sidebar, bukan tanggal transaksi terakhir kategori tertentu.
+start_date = df["Order Date"].min().normalize()
+end_date = df["Order Date"].max().normalize()
+# Konservatif: periode tepi yang tidak tercakup penuh oleh tanggal transaksi diabaikan.
+
+def complete_periods(freq):
+    periods = pd.period_range(start_date, end_date, freq=freq)
+    return [p for p in periods if p.start_time.normalize() >= start_date
+            and p.end_time.normalize() <= end_date]
+
+def growth(current, previous):
+    return (current - previous) / abs(previous) * 100 if previous != 0 else np.nan
+
 sales_delta, profit_delta = None, None
-years_present = sorted(df["Year"].dropna().unique())
-if len(years_present) >= 2:
-    latest_yr, prev_yr = years_present[-1], years_present[-2]
-    s_curr = df.loc[df["Year"] == latest_yr, "Sales"].sum()
-    s_prev = df.loc[df["Year"] == prev_yr, "Sales"].sum()
-    p_curr = df.loc[df["Year"] == latest_yr, "Profit"].sum()
-    p_prev = df.loc[df["Year"] == prev_yr, "Profit"].sum()
-    if s_prev != 0:
-        sales_delta = f"{(s_curr - s_prev) / abs(s_prev) * 100:+.1f}% YoY ({latest_yr} vs {prev_yr})"
-    if p_prev != 0:
-        profit_delta = f"{(p_curr - p_prev) / abs(p_prev) * 100:+.1f}% YoY ({latest_yr} vs {prev_yr})"
-else:
-    monthly_kpi = (
-        df.set_index("Order Date")
-        .resample("MS")[["Sales", "Profit"]]
-        .sum()
-    )
-    if len(monthly_kpi) >= 2:
-        s_curr, s_prev = monthly_kpi["Sales"].iloc[-1], monthly_kpi["Sales"].iloc[-2]
-        p_curr, p_prev = monthly_kpi["Profit"].iloc[-1], monthly_kpi["Profit"].iloc[-2]
-        if s_prev != 0:
-            sales_delta = f"{(s_curr - s_prev) / abs(s_prev) * 100:+.1f}% MoM"
-        if p_prev != 0:
-            profit_delta = f"{(p_curr - p_prev) / abs(p_prev) * 100:+.1f}% MoM"
+for freq, label in [("Y", "YoY"), ("M", "MoM")]:
+    periods = complete_periods(freq)
+    if len(periods) >= 2:
+        prev, curr = periods[-2:]
+        totals = df.groupby(df["Order Date"].dt.to_period(freq))[["Sales", "Profit"]].sum()
+        totals = totals.reindex([prev, curr], fill_value=0)
+        for metric in ["Sales", "Profit"]:
+            value = growth(totals.loc[curr, metric], totals.loc[prev, metric])
+            delta = f"{value:+.1f}% {label} ({curr} vs {prev})" if pd.notna(value) else None
+            if metric == "Sales":
+                sales_delta = delta
+            else:
+                profit_delta = delta
+        break
+st.caption("KPI mengikuti filter. Delta hanya membandingkan dua periode kalender lengkap terakhir; periode parsial tidak dibandingkan.")
 
 c1, c2, c3, c4, c5 = st.columns(5)
 c1.metric("Total Penjualan", f"${total_sales:,.0f}", sales_delta)
@@ -208,10 +214,14 @@ with tab1:
     yoy_df["Margin (%)"] = np.where(
         yoy_df["Sales"] != 0, yoy_df["Profit"] / yoy_df["Sales"] * 100, 0.0
     )
-    yoy_df["Sales YoY (%)"] = yoy_df["Sales"].pct_change() * 100
-    yoy_df["Profit YoY (%)"] = yoy_df["Profit"].pct_change() * 100
+    complete_years = {p.year for p in complete_periods("Y")}
+    comparable = yoy_df["Year"].isin(complete_years) & (yoy_df["Year"] - 1).isin(complete_years) & yoy_df["Year"].diff().eq(1)
+    for metric in ["Sales", "Profit"]:
+        previous = yoy_df[metric].shift()
+        yoy_df[f"{metric} YoY (%)"] = ((yoy_df[metric] - previous) / previous.abs().replace(0, np.nan) * 100).where(comparable)
 
     with st.expander("Lihat Ringkasan Pertumbuhan Tahunan (YoY)"):
+        st.caption("Tanda – berarti periode tidak lengkap, tidak berurutan, atau nilai pembanding nol.")
         st.dataframe(
             yoy_df.style.format(
                 {
@@ -333,12 +343,12 @@ with tab3:
     disc_df["Discount Bucket"] = pd.cut(
         disc_df["Discount"],
         bins=[-0.01, 0.0, 0.2, 0.4, 1.0],
-        labels=["0% (Tanpa Diskon)", "1–20%", "21–40%", ">40%"],
+        labels=["0% (Tanpa Diskon)", ">0–20%", ">20–40%", ">40%"],
     )
     bucket_summary = (
         disc_df.groupby("Discount Bucket", observed=False, as_index=False)
         .agg(
-            Transaksi=("Profit", "count"),
+            Baris_Produk=("Profit", "count"),
             Avg_Profit=("Profit", "mean"),
             Total_Profit=("Profit", "sum"),
         )
@@ -350,7 +360,7 @@ with tab3:
         y="Avg_Profit",
         color="Avg_Profit",
         color_continuous_scale="RdYlGn",
-        hover_data={"Transaksi": ":,", "Total_Profit": ":$,.2f"},
+        hover_data={"Baris_Produk": ":,", "Total_Profit": ":$,.2f"},
         title="Rata-rata Profit per Kelompok Tingkat Diskon",
         labels={"Avg_Profit": "Rata-rata Profit (USD)"},
     )
@@ -364,7 +374,7 @@ with tab3:
         color="Category",
         opacity=0.6,
         hover_data=["Sub-Category", "Sales", "Region"],
-        title="Sebaran Diskon vs Profit per Transaksi",
+        title="Sebaran Diskon vs Profit per Baris Produk",
     )
     fig_scatter.add_hline(y=0, line_dash="dash", line_color="gray")
     fig_scatter.update_layout(xaxis_title="Diskon", yaxis_title="Profit (USD)")
