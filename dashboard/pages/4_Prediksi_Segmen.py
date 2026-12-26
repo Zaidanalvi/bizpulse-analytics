@@ -46,7 +46,7 @@ def show_result(result, key):
         st.info(result.Rekomendasi.iloc[0])
     else:
         st.bar_chart(result.Segmen.value_counts())
-    st.dataframe(result,hide_index=True,use_container_width=True)
+    st.dataframe(result,hide_index=True,width="stretch")
     st.download_button('Unduh hasil prediksi (CSV)',result.to_csv(index=False).encode('utf-8-sig'),'hasil_prediksi.csv','text/csv',key=key)
 
 manual,batch = st.tabs(['Input manual','Unggah CSV'])
