@@ -216,7 +216,7 @@ with left_col:
     st.dataframe(seg_df.round(2), hide_index=True)
     st.caption("Risiko: jeda sejak order terakhir dalam filter > 1,5× median repeat order; bukan model churn tervalidasi.")
     fig_seg, ax_seg = plt.subplots(figsize=(6.5, 4.2))
-    sns.barplot(data=seg_df, x="rfmpd", y="Avg_Revenue", palette="Blues_d", ax=ax_seg)
+    sns.barplot(data=seg_df, x="rfmpd", y="Avg_Revenue", hue="rfmpd", palette="Blues_d", legend=False, ax=ax_seg)
     for c in ax_seg.containers:
         ax_seg.bar_label(c, fmt="$%.0f", padding=3, fontweight="bold")
     ax_seg.set_xlabel("Segmen RFM-PD")
