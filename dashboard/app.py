@@ -328,7 +328,7 @@ def main() -> None:
 
     st.plotly_chart(
         configure_chart(fig_trend),
-        use_container_width=True,
+        width="stretch",
     )
 
     st.divider()
@@ -394,7 +394,7 @@ def main() -> None:
 
         st.plotly_chart(
             configure_chart(fig_category),
-            use_container_width=True,
+            width="stretch",
         )
 
     with right:
@@ -413,7 +413,7 @@ def main() -> None:
 
         st.plotly_chart(
             configure_chart(fig_region),
-            use_container_width=True,
+            width="stretch",
         )
 
     # -----------------------------------------------------
@@ -573,7 +573,7 @@ def main() -> None:
 
                 st.plotly_chart(
                     configure_chart(fig_segment),
-                    use_container_width=True,
+                    width="stretch",
                 )
 
             with seg_col2:
@@ -598,7 +598,7 @@ def main() -> None:
 
                 st.plotly_chart(
                     configure_chart(fig_segment_profit),
-                    use_container_width=True,
+                    width="stretch",
                 )
 
             top_segment = segment_summary.loc[
